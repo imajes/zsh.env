@@ -19,6 +19,18 @@ source "$ZDOTDIR/shell_customizations.d/03-terminal.zsh"
 source "$ZDOTDIR/shell_customizations.d/01-path.zsh"
 source "$ZDOTDIR/shell_customizations.d/00-utils.zsh"
 
+# Let ZLE call each keypad hook once. Zim input skips its legacy wrappers
+# when these functions exist; wrapping an existing ZLE dispatcher would recurse.
+if [[ -o interactive && $TERM != dumb ]] && zmodload zsh/terminfo && zmodload zsh/zle &&
+   (( ${+terminfo[smkx]} && ${+terminfo[rmkx]} &&
+      ! ${+functions[_start_application_mode]} && ! ${+functions[_stop_application_mode]} )); then
+  _start_application_mode() { echoti smkx }
+  _stop_application_mode() { echoti rmkx }
+  autoload -Uz add-zle-hook-widget
+  add-zle-hook-widget line-init _start_application_mode
+  add-zle-hook-widget line-finish _stop_application_mode
+fi
+
 # -------------------- Zim bootstrap --------------------
 ZIM_HOME=${ZDOTDIR:-$HOME}/.zim
 if [[ ! -e $ZIM_HOME/zimfw.zsh ]]; then

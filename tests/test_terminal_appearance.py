@@ -164,6 +164,49 @@ print(mode)
         self.assertIn('printf kept', out)
         self.assertEqual(out.count("_lab_terminal_startup"), 1)
 
+    def test_login_preserves_system_widgets_and_keypad_hooks(self):
+        # Run the real .zshrc with only the Zim input module's keypad contract.
+        # Ubuntu can already have both named widgets and an active hook chain.
+        custom = self.home / "shell_customizations.d"
+        custom.mkdir()
+        for name in ("00-utils.zsh", "01-path.zsh", "03-terminal.zsh"):
+            (custom / name).touch()
+        (custom / "10-theme.zsh").symlink_to(ROOT / "shell_customizations.d/10-theme.zsh")
+        zim = self.home / ".zim"
+        zim.mkdir()
+        (zim / "zimfw.zsh").touch()
+        (zim / "init.zsh").write_text("""
+if (( ! ${+functions[_start_application_mode]} && ! ${+functions[_stop_application_mode]} )); then
+  functions[_start_application_mode]=${widgets[zle-line-init]#user:}$'\nechoti smkx'
+  functions[_stop_application_mode]=${widgets[zle-line-finish]#user:}$'\nechoti rmkx'
+  zle -N zle-line-init _start_application_mode
+  zle -N zle-line-finish _stop_application_mode
+fi
+""")
+        (self.home / ".zshrc").write_text("""
+FUNCNEST=40
+zmodload zsh/zle
+autoload -Uz add-zle-hook-widget
+zle-line-init() { print init >> "$HOME/events" }
+zle-line-finish() { print finish >> "$HOME/events" }
+zle -N zle-line-init
+zle -N zle-line-finish
+early_init() { print early-init >> "$HOME/events" }
+early_finish() { print early-finish >> "$HOME/events" }
+add-zle-hook-widget line-init early_init
+add-zle-hook-widget line-finish early_finish
+""" + f"source {shlex.quote(str(ROOT / '.zshrc'))}\n" +
+            'precmd() { PS1="fixture-$((++prompt_number))> " }\n')
+        rc, out = terminal([shell_path("zsh"), "-dil"], dict(self.env, ZDOTDIR=str(self.home)),
+                           {b"fixture-1> ": b"true\n", b"fixture-2> ": b"exit\n"})
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn("maximum nested function level", out)
+        self.assertEqual((self.home / "events").read_text().splitlines(),
+                         ["init", "early-init", "finish", "early-finish"] * 2)
+        # xterm-256color's smkx and rmkx capabilities, once per edit.
+        self.assertEqual(out.count("\x1b[?1h\x1b="), 2)
+        self.assertEqual(out.count("\x1b[?1l\x1b>"), 2)
+
     def test_first_editable_prompt_after_instant_prompt_redirection(self):
         adapter = shlex.quote(str(ROOT / "shell_customizations.d/10-theme.zsh"))
         for redirected in (False, True):
