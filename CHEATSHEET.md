@@ -178,7 +178,7 @@
 
 ### Portable/CI Mode
 
-- On SSH, Docker, or `CI=true`/`CI=1`: select policy before initialization, disable gitstatus, and skip syntax-highlighting/autosuggestion modules.
+- Portable SSH, Docker, and CI shells show inline history suggestions. Press Right-arrow at the end of the line to accept one. Gitstatus and syntax highlighting are disabled in this mode.
 - Powerlevel10k configuration loads once. Theme updates use a deduplicated hook and preserve other `precmd` functions.
 - Portable OSC7 reports percent-encoded directory URLs only to supported interactive terminals; `OSC7_DISABLE=1` opts out.
 

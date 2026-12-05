@@ -55,7 +55,7 @@ pause; EOF cancels the pause. Keychain agent startup requires
 `ZSH_KEYCHAIN_ENABLE=1`; it is unrelated to macOS Keychain.
 
 SSH, Docker and `CI=true`/`CI=1` select portable policy before modules initialize.
-Gitstatus is disabled and syntax-highlighting/autosuggestion modules are skipped.
+Portable mode keeps inline history suggestions enabled and disables gitstatus and syntax highlighting.
 OSC7 uses encoded URLs, supported interactive terminals only, and
 `OSC7_DISABLE=1` as an opt-out.
 
