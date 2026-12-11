@@ -72,6 +72,8 @@ zstyle ':zim:input' double-dot-expand yes
 # When remote (SSH), make it obvious in the title.
 if [[ -n $SSH_CONNECTION ]]; then
   zstyle ':zim:termtitle' format '␥ %n@%m: %~'
+elif [[ $TERM_PROGRAM == rex ]]; then
+  zstyle ':zim:termtitle' format '%1~'
 else
   zstyle ':zim:termtitle' format '%n@%m: %~'
 fi
