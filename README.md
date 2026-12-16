@@ -54,6 +54,8 @@ substring search owns Up/Down. vi/vim wrappers retain their editor preference an
 pause; EOF cancels the pause. Keychain agent startup requires
 `ZSH_KEYCHAIN_ENABLE=1`; it is unrelated to macOS Keychain.
 
+Rex uses the shell title when **Settings → Terminal → Titles → Prefer generated titles** is off. Zim shows the folder, adding its parent for common names such as `src` and `docs`. SSH shells running this configuration add a short hostname, as in `hackworth:roost/src`. Root gets a leading `#` and other accounts retain their username. The title uses zsh’s 20-column prompt truncation. Each SSH host supplies its own title.
+
 SSH, Docker and `CI=true`/`CI=1` select portable policy before modules initialize.
 Portable mode keeps inline history suggestions enabled and disables gitstatus and syntax highlighting.
 OSC7 uses encoded URLs, supported interactive terminals only, and

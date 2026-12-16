@@ -66,14 +66,21 @@ zstyle ':zim:zmodule' use 'degit'
 zstyle ':zim:input' double-dot-expand yes
 
 # termtitle
-# Set a custom terminal title format using prompt expansion escape sequences.
-# See http://zsh.sourceforge.net/Doc/Release/Prompt-Expansion.html#Simple-Prompt-Escapes
-# If none is provided, the default '%n@%m: %~' is used.
-# When remote (SSH), make it obvious in the title.
-if [[ -n $SSH_CONNECTION ]]; then
-  zstyle ':zim:termtitle' format '␥ %n@%m: %~'
-elif [[ $TERM_PROGRAM == rex ]]; then
-  zstyle ':zim:termtitle' format '%1~'
+# Zim expands the directory depth at each prompt. %~ keeps filenames literal.
+# SSH sessions may lack TERM_PROGRAM, so they select the compact format directly.
+if [[ $TERM_PROGRAM == rex || -n $SSH_CONNECTION ]]; then
+  typeset -gA _tab_depth=(src 2 lib 2 bin 2 docs 2 test 2 tests 2 config 2 logs 2 scripts 2)
+  _tab_prefix=''
+  if [[ -n $SSH_CONNECTION ]]; then
+    case $USER in
+      james) _tab_prefix='%m:' ;;
+      root)  _tab_prefix='#%m:' ;;
+      *)     _tab_prefix='%n@%m:' ;;
+    esac
+  fi
+  # Keep the host and project visible when zsh truncates the right edge.
+  zstyle ':zim:termtitle' format '%20>…>'"$_tab_prefix"'%${_tab_depth[${PWD:t}]:-1}~%>>'
+  unset _tab_prefix
 else
   zstyle ':zim:termtitle' format '%n@%m: %~'
 fi
