@@ -27,9 +27,13 @@ WORDCHARS=${WORDCHARS//[\/]}
 # Generic aliases with feature detection
 if (( $+commands[eza] )); then
   alias ls='eza --group-directories-first --icons -g -h'
-  # Zim adds --git to ll and every shortcut built on it. In the home
-  # checkout that scans the dotfiles tree on every listing. Use ll --git on demand.
-  alias ll='ls -l'
+  # Zim enables Git for ll when supported. Only the dotfiles checkout needs
+  # special handling. Its nested repositories still get their own Git column.
+  if [[ -e $HOME/.git && ${aliases[ll]-} == 'ls -l --git' ]]; then
+    autoload -Uz eza:long
+    alias ll="eza:long ${aliases[ls]#eza } -l"
+    (( $+functions[compdef] )) && compdef eza:long=eza
+  fi
 elif (( $+commands[exa] )); then
   alias ls='exa --group-directories-first --icons -g -h'
 elif [[ $OSTYPE == darwin* || $OSTYPE == *bsd* ]]; then

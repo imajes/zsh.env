@@ -1,0 +1,36 @@
+#autoload
+# Zim's ll, l and sorted shortcuts share this entry point in a Git-managed HOME.
+emulate -L zsh
+local arg dir home=${HOME:A}
+local -a targets git_flags=(--git)
+local -i options=1 skip=0
+
+# Inspect operands without changing the arguments forwarded to eza.
+for arg in "$@"; do
+  if (( skip )); then skip=0; continue; fi
+  if (( options )); then
+    case $arg in
+      --git|--no-git) command eza "$@"; return $? ;;
+      --) options=0; continue ;;
+      -I|-L|-s|-t|-w|--ignore-glob|--level|--sort|--time|--width|--time-style|--absolute|--color-scale-mode)
+        skip=1; continue ;;
+      -*) continue ;;
+    esac
+  fi
+  targets+=("$arg")
+done
+(( $#targets )) || targets=(.)
+
+# A .git directory or worktree file below HOME starts a separate checkout.
+# Git status is a single switch for the entire listing, including mixed paths.
+for arg in "${targets[@]}"; do
+  dir=${arg:A}
+  while [[ $dir == "$home"/* && ! -e $dir/.git ]]; do
+    dir=${dir:h}
+  done
+  if [[ $dir == "$home" ]]; then
+    git_flags=()
+    break
+  fi
+done
+command eza "${git_flags[@]}" "$@"

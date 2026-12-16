@@ -72,7 +72,7 @@
 **exa/eza**
 
 - `ls` uses `eza` with icons and directories first when installed.
-- `ll` shows a long listing. `l` and `la` include hidden files. Add `--git` to include Git status, for example `ll --git`.
+- `ll` shows a long listing. `l` and `la` include hidden files. `ll`, `l` and the sorted shortcuts keep Git status in project repositories. They skip the slow scan when any listed path belongs to the home checkout. Use `ll --git` to request it explicitly. `la` always leaves Git off by default.
 
 **1Password CLI**
 

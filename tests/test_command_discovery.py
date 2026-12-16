@@ -35,16 +35,46 @@ class CommandDiscoveryTests(ShellTestCase):
         self.assertEqual(actual.strip(), "127")
         self.assertIn("msgvault binary not found", (self.home / "error").read_text())
 
-    def test_eza_long_listings_make_git_explicit(self):
+    def test_eza_skips_git_only_for_home_checkout(self):
         eza = self.binary("eza", "EZA")
+        (self.home / ".git").mkdir()
+        (self.home / "ordinary").mkdir()
+        (self.home / "nested repo/.git").mkdir(parents=True)
+        (self.home / "nested repo/src").mkdir()
+        (self.home / "linked").mkdir()
+        (self.home / "linked/.git").write_text("gitdir: ../elsewhere\n")
         # Zim loads first. Its shortcuts expand through ll at invocation time.
-        setup = ('alias ll="ls -l --git" l="ll -a" lt="ll -smodified"\n'
-                 'source "$ZDOTDIR/shell_customizations.d/02-core.zsh"\n')
-        for command, flags in (("ll", ["-l"]), ("l", ["-l", "-a"]),
-                               ("lt", ["-l", "-smodified"]), ("la", ["-l", "-a"]),
-                               ("ll --git", ["-l", "--git"])):
-            with self.subTest(command=command):
+        setup = ('fpath=("$ZDOTDIR/functions" $fpath)\n'
+                 'alias ll="ls -l --git" l="ll -a" lt="ll -smodified"\n'
+                 'source "$ZDOTDIR/shell_customizations.d/02-core.zsh"\n'
+                 'builtin cd -- "$START"\n')
+        cases = [
+            (".", "ll", False, []),
+            ("ordinary", "l", False, ["-a"]),
+            ("ordinary", "lt", False, ["-smodified"]),
+            ("nested repo/src", "ll", True, []),
+            ("nested repo", "la", False, ["-a"]),
+            ("nested repo", "ll ../ordinary", False, ["../ordinary"]),
+            (".", 'll --sort name "nested repo"', True, ["--sort", "name", "nested repo"]),
+            (".", "ll linked", True, ["linked"]),
+            (".", "ll --git", False, ["--git"]),
+            ("linked", "ll --no-git", False, ["--no-git"]),
+            ("linked", "ll -- . ..", False, ["--", ".", ".."]),
+        ]
+        for start, command, auto_git, args in cases:
+            with self.subTest(start=start, command=command):
                 result = self.shell(setup + 'eval "$LISTING"', {
-                    "PATH": str(eza.parent), "LISTING": command + ' "two words"'})
+                    "PATH": str(eza.parent), "START": start, "LISTING": command})
+                flags = ["--git"] if auto_git else []
                 self.assertEqual(result.splitlines(), [
-                    "EZA", "--group-directories-first", "--icons", "-g", "-h", *flags, "two words"])
+                    "EZA", *flags, "--group-directories-first", "--icons", "-g", "-h", "-l", *args])
+
+    def test_eza_preserves_zim_defaults_without_home_git_or_git_support(self):
+        eza = self.binary("eza", "EZA")
+        for default in ("ls -l --git", "ls -l"):
+            if default == "ls -l":
+                (self.home / ".git").mkdir()
+            result = self.shell('alias ll="$DEFAULT"\n'
+                                'source "$ZDOTDIR/shell_customizations.d/02-core.zsh"\n'
+                                'print -r -- "$aliases[ll]"', {"PATH": str(eza.parent), "DEFAULT": default})
+            self.assertEqual(result.strip(), default)
