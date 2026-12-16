@@ -18,7 +18,9 @@ def detect(timeout):
     tty_fd = None
     previous = None
     try:
-        tty_fd = os.open("/dev/tty", os.O_RDWR | os.O_NOCTTY)
+        # Prefer the actual PTY. Reopening /dev/tty can allow reads but deny
+        # the terminal mode changes rod needs to receive a reply.
+        tty_fd = os.dup(0) if os.isatty(0) else os.open("/dev/tty", os.O_RDWR | os.O_NOCTTY)
         previous = termios.tcgetattr(tty_fd)
         result = subprocess.run(
             [rod, "print"], stdin=tty_fd, stdout=subprocess.PIPE,
