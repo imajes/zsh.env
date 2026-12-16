@@ -215,10 +215,16 @@ add-zle-hook-widget line-finish early_finish
 
     def test_typeahead_survives_first_prompt_and_theme_reply(self):
         adapter = shlex.quote(str(ROOT / "shell_customizations.d/10-theme.zsh"))
+        cases = [
+            (b"\x1b[?996n", b"\x1b[?997;1n", "dark", "fg=228"),
+            (b"\x1b[?996n", b"\x1b[?997;2n", "light", "fg=90"),
+            (b"LAB_TERMINAL_NOTIFY=MQ==\x07", b"\x1b[?997;1n", "dark", "fg=228"),
+            (b"\x1b]11;?\x07", b"\x1b]11;rgb:1a/23/37\x07", "dark", "fg=228"),
+            (b"\x1b]11;?\x07", b"\x1b]11;rgb:ffff/eeee/dddd\x1b\\", "light", "fg=90"),
+            (b"\x1b]11;?\x07", b"", "light", "fg=90"),
+        ]
         for redirected in (False, True):
-            for report, mode, style in ((b"", "light", "fg=90"),
-                                        (b"\x1b[?997;1n", "dark", "fg=228"),
-                                        (b"\x1b[?997;2n", "light", "fg=90")):
+            for query, report, mode, style in cases:
                 with self.subTest(redirected=redirected, report=report):
                     redirect = ('exec {saved_in}<&0 {saved_out}>&1 0</dev/null 1>"$HOME/captured"\n'
                                 if redirected else "")
@@ -232,16 +238,34 @@ add-zle-hook-widget line-finish early_finish
                         'restore_prompt() { ' + restore +
                         'add-zsh-hook -d precmd restore_prompt; }\n'
                         'add-zsh-hook precmd restore_prompt\n'
-                        '_inspect() { print -r -- "RESULT:$BUFFER|$CURSOR|$LAB_TERMINAL_THEME|'
-                        '$ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE"; exit 0; }\n'
+                        'first_line() { print -rn -- "<FIRST:$LAB_TERMINAL_THEME|'
+                        '$ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE|$LIGHT_MODE|$DELTA_FEATURES>"; }\n'
+                        'add-zle-hook-widget line-init first_line\n'
+                        '_inspect() { print -r -- "RESULT:$BUFFER|$CURSOR"; exit 0; }\n'
                         'zle -N _inspect\nbindkey "^X^T" _inspect\nPS1="fixture> "\n')
                     rc, out = terminal([shell_path("zsh"), "-di"],
                                        dict(self.env, ZDOTDIR=str(self.home), FAKE_MODE="consume",
-                                            LAB_TERMINAL_THEME="dark"),
-                                       {b"INSTANT>": b"!keepX\x02", b"\x1b[?996n": report + b"-this\x18\x14"})
+                                            LAB_TERMINAL_THEME="dark", DELTA_FEATURES="+side-by-side duskfox"),
+                                       {b"INSTANT>": b"!keepX\x02", query: b"-" + report + b"this\x18\x14"})
                     self.assertEqual(rc, 0, out)
-                    self.assertIn(f"RESULT:keep-thisX|9|{mode}|{style}", out)
+                    feature = "duskfox" if mode == "dark" else "dayfox"
+                    self.assertIn(f"<FIRST:{mode}|{style}|{mode.upper()}|+side-by-side {feature}>", out)
+                    self.assertIn("RESULT:keep-thisX|9", out)
+                    if query != b"\x1b]11;?\x07":
+                        self.assertNotIn("\x1b]11;?", out)
                     self.assertFalse(self.log.exists(), "startup must leave terminal input to ZLE")
+
+    def test_first_prompt_replays_complete_paste_and_enter(self):
+        adapter = shlex.quote(str(ROOT / "shell_customizations.d/10-theme.zsh"))
+        (self.home / ".zshrc").write_text(
+            f'source {adapter}\n'
+            'check_line() { print -r -- "RESULT:$BUFFER|$LAB_TERMINAL_THEME"; exit 0; }\n'
+            'add-zle-hook-widget line-finish check_line\n')
+        rc, out = terminal([shell_path("zsh"), "-di"],
+            dict(self.env, ZDOTDIR=str(self.home), LC_ALL="en_US.UTF-8"),
+            {b"\x1b[?996n": b"\x1b[200~" + "café ☕".encode() + b"\x1b[201~\r\x1b[?997;1n"})
+        self.assertEqual(rc, 0, out)
+        self.assertIn("RESULT:café ☕|dark", out)
 
     def test_live_reports_preserve_line_and_update_suggestion(self):
         adapter = shlex.quote(str(ROOT / "shell_customizations.d/10-theme.zsh"))
@@ -262,7 +286,8 @@ add-zle-hook-widget line-finish early_finish
                 events.write_text("")
                 rc, out = terminal([shell_path("zsh"), "-di"],
                     dict(self.env, ZDOTDIR=str(self.home), FAKE_MODE="light"),
-                    {b"\x1b]1337;SetUserVar=LAB_TERMINAL_NOTIFY=MQ==\x07":
+                    {b"\x1b[?996n": b"\x1b[?997;2n",
+                     b"\x1b]1337;SetUserVar=LAB_TERMINAL_NOTIFY=MQ==\x07":
                      b"\x1b[?997;1n\x1b[?997;2n"})
                 self.assertEqual(rc, 0, out)
                 self.assertEqual(events.read_text().splitlines(), [

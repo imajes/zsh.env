@@ -5,11 +5,13 @@ terminals, and follow changes in an already-open terminal. The suggestion colors
 remain index 90 in light mode and index 228 in dark mode. Index 90 is spelled
 without a leading zero so Zsh's normalized highlight entries can be removed.
 
-Zsh leaves all startup input to its line editor (ZLE). Powerlevel10k can display an instant prompt before ZLE starts. Running a separate terminal reader in that interval can consume text typed at the prompt.
+Powerlevel10k can display the instant prompt before Zsh’s line editor (ZLE) starts. A separate terminal reader at startup can consume whatever you typed during that interval. ZLE now handles the initial query itself, removes the complete terminal reply and returns all other bytes to its input queue in order.
 
-On the first editable line, Zsh uses light colors until the terminal replies. On each line it enables mode 2031 and asks for the current appearance with `CSI ? 996 n`. ZLE handles `CSI ? 997 ; 1 n` (dark) and `CSI ? 997 ; 2 n` (light) as complete key sequences. These widgets update the shell, delta, grep and any visible suggestion while preserving the buffer and cursor. Leaving the editor disables notifications.
+On the first editable line, Zsh waits up to 30 ms for a native mode 2031 report or the WezTerm adapter. Rex answers this query directly. If there is no immediate report, Zsh queries the background color with OSC 11 and waits up to 150 ms locally or one second over SSH. The fallback uses the brightness of the reported RGB background. A silent terminal gets light colors.
 
-If the terminal sends no reports, Zsh keeps its current colors. Run `lab_theme_refresh` at an idle prompt to query the terminal through rod, or choose `lab_theme_refresh dark` or `lab_theme_refresh light` directly. Wait for the query to finish before typing the next command.
+On every line Zsh enables notifications and requests the current appearance with `CSI ? 996 n`. ZLE handles subsequent `CSI ? 997 ; 1 n` (dark) and `CSI ? 997 ; 2 n` (light) reports as complete key sequences. These widgets update the shell, delta, grep and any visible suggestion while preserving the buffer and cursor. Leaving the editor disables notifications.
+
+Run `lab_theme_refresh` at an idle prompt to query the terminal through rod, or choose `lab_theme_refresh dark` or `lab_theme_refresh light` directly. Wait for a manual query to finish before typing the next command.
 
 WezTerm needs portable-env's `terminal-appearance.lua` module loaded with
 `require("terminal-appearance").setup()` in its config. It uses palette-change

@@ -68,14 +68,61 @@ _lab_terminal_notification() {
   zle -R
 }
 
+# Read only during the first line-init, while ZLE has the terminal in raw mode.
+# Match one complete reply, even across reads. The caller requeues every other
+# byte, including keys typed at Powerlevel10k's instant prompt and during I/O.
+_lab_terminal_read_reply() {
+  local pattern=$1 chunk
+  local -F deadline remaining
+  deadline=$(( EPOCHREALTIME + $2 ))
+  while (( (remaining = deadline - EPOCHREALTIME) > 0 )); do
+    sysread -t "$remaining" -s 4096 chunk || return 1
+    pending+=$chunk
+    if [[ $pending =~ $pattern ]]; then
+      pending=${pending/"$MATCH"/}
+      return 0
+    fi
+  done
+  return 1
+}
+
+_lab_terminal_first_theme() {
+  emulate -L zsh
+  setopt nomultibyte
+  zmodload zsh/system && zmodload zsh/datetime || return 0
+  local pending='' MATCH MBEGIN MEND
+  local -a match mbegin mend
+  {
+    # Prefer the mode report we just requested. Rex answers this immediately
+    # and doesn't answer OSC 11. WezTerm's palette adapter also sends this.
+    if _lab_terminal_read_reply $'\e\\[\\?997;([12])n' 0.03; then
+      [[ $match[1] == 1 ]] && REPLY=dark || REPLY=light
+      return 0
+    fi
+
+    # Older terminals may only answer a background-color query (OSC 11).
+    local channel='([[:xdigit:]]{1,4})'
+    local rgb=$'\e]11;rgb:'"$channel/$channel/$channel"$'(\a|\e\\\\)'
+    print -rn -- $'\e]11;?\a'
+    local timeout=0.15
+    [[ -n $SSH_CONNECTION ]] && timeout=1.0
+    if _lab_terminal_read_reply "$rgb" "$timeout"; then
+      # X11 RGB channels contain one to four hexadecimal digits each.
+      local -F red green blue
+      red=$(( 16#$match[1] / (16.0 ** ${#match[1]} - 1) ))
+      green=$(( 16#$match[2] / (16.0 ** ${#match[2]} - 1) ))
+      blue=$(( 16#$match[3] / (16.0 ** ${#match[3]} - 1) ))
+      if (( 0.2126 * red + 0.7152 * green + 0.0722 * blue < 0.5 )); then
+        REPLY=dark
+      fi
+    fi
+  } always {
+    [[ -z $pending ]] || zle -U -- "$pending"
+  }
+}
+
 _lab_terminal_line_init() {
   [[ -t 1 && $TERM != dumb ]] || return 0
-  # Only ZLE should read the keystrokes queued behind the instant prompt.
-  # Use the light fallback until the terminal answers the query below.
-  if (( ! _lab_terminal_initialized )); then
-    _lab_terminal_apply light
-    _lab_terminal_initialized=1
-  fi
   # Ask on every entry, including after a foreground command changed the mode.
   print -rn -- $'\e[?2031h\e[?996n'
   if [[ -z $TMUX ]]; then
@@ -83,6 +130,12 @@ _lab_terminal_line_init() {
     # Other terminals ignore this iTerm2 user variable. No environment forwarding
     # is required across SSH or a cleared root login environment.
     print -rn -- $'\e]1337;SetUserVar=LAB_TERMINAL_NOTIFY=MQ==\a'
+  fi
+  if (( ! _lab_terminal_initialized )); then
+    local REPLY=light
+    _lab_terminal_first_theme </dev/tty
+    _lab_terminal_apply "$REPLY"
+    _lab_terminal_initialized=1
   fi
 }
 
