@@ -59,14 +59,7 @@ Portable mode keeps inline history suggestions enabled and disables gitstatus an
 OSC7 uses encoded URLs, supported interactive terminals only, and
 `OSC7_DISABLE=1` as an opt-out.
 
-[Terminal appearance](docs/terminal-appearance.md) follows the attached terminal:
-dayfox for light terminals, duskfox for dark. Rod initializes the first prompt;
-terminal notifications update existing Zsh/Bash shells and visible suggestions
-when the background changes. WezTerm uses the companion palette-event adapter;
-tmux 3.6+ uses the supplied client hooks. The shell exports `LIGHT_MODE`, updates
-grep/autosuggestions and selects delta's matching feature. Bat and Neovim use
-their own terminal detection. The real remote/root pilot remains separate from
-local validation.
+[Terminal appearance](docs/terminal-appearance.md) follows the attached terminal. Zsh starts with dayfox and lets its line editor handle light and dark reports, so input typed at the instant prompt survives startup. On terminals without reports, run `lab_theme_refresh` for a one-time check. Bash still uses rod at startup. WezTerm uses the companion palette-event adapter and tmux 3.6+ uses the supplied client hooks. The shell exports `LIGHT_MODE`, updates grep and autosuggestion colors, and selects delta's matching feature. Bat and Neovim use their own detection.
 
 `register_project_cleanup PID` accepts only a job owned by this shell and sends
 TERM to that registered PID at exit. It never kills by process name or removes

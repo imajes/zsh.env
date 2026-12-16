@@ -5,13 +5,11 @@ terminals, and follow changes in an already-open terminal. The suggestion colors
 remain index 90 in light mode and index 228 in dark mode. Index 90 is spelled
 without a leading zero so Zsh's normalized highlight entries can be removed.
 
-Zsh's startup hook uses rod after Powerlevel10k releases its redirected streams.
-While the line editor is active, it subscribes to standard mode-2031 notifications
-and consumes the complete `CSI ? 997 ; 1 n` / `CSI ? 997 ; 2 n` reports as widgets.
-A report updates shell/delta/grep state and repaints an existing suggestion without
-changing the command buffer or cursor. Leaving the editor disables notifications;
-entering it requests current state again, covering changes while a command ran.
-There is no periodic terminal reader or OS poll.
+Zsh leaves all startup input to its line editor (ZLE). Powerlevel10k can display an instant prompt before ZLE starts. Running a separate terminal reader in that interval can consume text typed at the prompt.
+
+On the first editable line, Zsh uses light colors until the terminal replies. On each line it enables mode 2031 and asks for the current appearance with `CSI ? 996 n`. ZLE handles `CSI ? 997 ; 1 n` (dark) and `CSI ? 997 ; 2 n` (light) as complete key sequences. These widgets update the shell, delta, grep and any visible suggestion while preserving the buffer and cursor. Leaving the editor disables notifications.
+
+If the terminal sends no reports, Zsh keeps its current colors. Run `lab_theme_refresh` at an idle prompt to query the terminal through rod, or choose `lab_theme_refresh dark` or `lab_theme_refresh light` directly. Wait for the query to finish before typing the next command.
 
 WezTerm needs portable-env's `terminal-appearance.lua` module loaded with
 `require("terminal-appearance").setup()` in its config. It uses palette-change
@@ -38,20 +36,9 @@ portable-env's `.config/bat` and `.config/rod` files for each account. Build bat
 cache as that account. Delta needs the `nightfox.gitconfig` include. The companion
 Ansible role installs these files for selected Linux accounts, including root.
 
-The terminal is the source of the mode. SSH and nested SSH carry its query and
-response over the allocated PTY. A new root shell repeats detection against that
-same terminal, including a login shell with a cleared environment. No SSH
-`SendEnv`/`AcceptEnv` or sudo environment-preservation rule is needed. The target
-account must receive the startup hook and its own theme assets/cache.
+The terminal supplies the mode over the allocated PTY, including through SSH and nested SSH. A new root shell subscribes independently, even with a cleared environment. Each target account needs its own shell hooks and theme assets.
 
-`libexec/terminal-appearance.py` runs `rod print` with a 1.5-second outer timeout
-and restores terminal settings when the process is killed. Rod owns the protocol
-parser and has its own timeout. The helper accepts only `light` or `dark`; missing
-tools, invalid results and helper timeouts select light. Rod can silently return
-its own fallback: install `fallback_to_light = true` in its config for a consistent
-fallback. On Linux that is `~/.config/rod/config.toml`; on macOS rod 0.1.13 uses
-`~/Library/Application Support/rod/config.toml` (its `dirs` dependency follows the
-platform config directory). A returned mode alone does not prove a terminal reply.
+For Bash startup and explicit Zsh queries, `libexec/terminal-appearance.py` runs `rod print` with a 1.5-second outer timeout and restores terminal settings when the process is killed. Rod owns the protocol parser and has its own timeout. The helper accepts only `light` or `dark`; missing tools, invalid results and helper timeouts select light. Rod can silently return its own fallback: install `fallback_to_light = true` in its config for a consistent fallback. On Linux that is `~/.config/rod/config.toml`; on macOS rod 0.1.13 uses `~/Library/Application Support/rod/config.toml` (its `dirs` dependency follows the platform config directory). A returned mode alone does not prove a terminal reply.
 
 The hook exports `LAB_TERMINAL_THEME=light|dark`, updates the legacy
 `LIGHT_MODE=LIGHT|DARK` output, grep colors and autosuggestions, and replaces only
@@ -59,10 +46,7 @@ Fox entries in `DELTA_FEATURES`. It preserves unrelated delta features and the
 leading `+` merge semantics. Bat uses its native `--theme-light`/`--theme-dark`
 selection; an explicit existing `BAT_THEME` still takes precedence.
 
-Use `lab_theme_refresh` (or the compatible `update_theme`) for diagnostics or a
-manual override; ordinary appearance changes do not require it. `lab_theme_refresh light` and `lab_theme_refresh dark` override the shell
-and delta selection without a query. Bat's corresponding explicit previews are
-`bat --theme=light` and `bat --theme=dark`. Exact Fox palette recognition remains separate follow-up work.
+`update_theme` calls the same refresh function. Bat's explicit previews are `bat --theme=light` and `bat --theme=dark`.
 
 `libexec/terminal-appearance.bash` supplies the same startup detection and delta
 selection for Bash accounts. It preserves scalar or array `PROMPT_COMMAND` and

@@ -40,7 +40,7 @@ def terminal(argv, env, reply=None, limit=8):
             output += chunk
             pending += chunk
             if reply:
-                # Emulate a terminal in tests only; production uses rod's parser.
+                # Emulate a terminal in tests only; production consumes replies via ZLE or rod.
                 while any(query in pending for query in reply):
                     query = min((q for q in reply if q in pending), key=pending.index)
                     pending = pending[pending.index(query) + len(query):]
@@ -68,6 +68,9 @@ class Appearance(unittest.TestCase):
         rod.write_text(f"#!{sys.executable}\n" + '''import os, time, tty
 with open(os.environ['CALLS'], 'a') as f: f.write('query\\n')
 mode = os.environ.get('FAKE_MODE', 'dark')
+if mode == 'consume':
+    import termios
+    termios.tcflush(0, termios.TCIFLUSH)
 if mode == 'timeout':
     tty.setraw(0)
     time.sleep(10)
@@ -95,8 +98,8 @@ print(mode)
                                               ("", f"+{feature}")):
                     with self.subTest(shell=shell, mode=mode, features=configured):
                         self.log.write_text("")
-                        once = 'for hook in $precmd_functions; do "$hook"; done' if shell == "zsh" else '_lab_terminal_startup'
-                        body = (f'test ! -s "$CALLS" || exit 5; {once}; {once}; '
+                        query = "lab_theme_refresh" if shell == "zsh" else "_lab_terminal_startup; _lab_terminal_startup"
+                        body = (f'test ! -s "$CALLS" || exit 5; {query}; '
                                 'printf "RESULT:%s|%s|%s\\n" "$LAB_TERMINAL_THEME" "$LIGHT_MODE" "$DELTA_FEATURES"')
                         rc, out = self.shell(shell, body, FAKE_MODE=mode, LIGHT_MODE="WRONG", DELTA_FEATURES=configured)
                         self.assertEqual(rc, 0, out)
@@ -110,7 +113,7 @@ print(mode)
         for mode in ("timeout", "error", "garbage"):
             for shell in ("zsh", "bash"):
                 with self.subTest(shell=shell, mode=mode):
-                    rc, out = self.shell(shell, f'before=$(python3 -c {snapshot}); _lab_terminal_startup; '
+                    rc, out = self.shell(shell, f'before=$(python3 -c {snapshot}); lab_theme_refresh; '
                         f'after=$(python3 -c {snapshot}); [[ $before == "$after" ]] || exit 7; '
                         'printf "RESULT:%s\\n" "$LAB_TERMINAL_THEME"', FAKE_MODE=mode)
                     self.assertEqual(rc, 0, out)
@@ -127,7 +130,7 @@ print(mode)
 
     def test_dumb_terminal_does_not_query(self):
         for shell in ("zsh", "bash"):
-            rc, out = self.shell(shell, '_lab_terminal_startup; printf "RESULT:%s\\n" "${LAB_TERMINAL_THEME-unset}"', TERM="dumb")
+            rc, out = self.shell(shell, 'lab_theme_refresh; printf "RESULT:%s\\n" "${LAB_TERMINAL_THEME-unset}"', TERM="dumb")
             self.assertEqual(rc, 0, out)
             self.assertIn("RESULT:unset", out)
             self.assertFalse(self.log.exists())
@@ -152,9 +155,12 @@ print(mode)
     def test_hook_registration_is_idempotent(self):
         zsh = shlex.quote(str(ROOT / "shell_customizations.d/10-theme.zsh"))
         rc, out = self.shell("zsh", f'other_hook() {{ :; }}; add-zsh-hook precmd other_hook; '
-            f'source {zsh}; source {zsh}; print -r -- "RESULT:${{(j: :)precmd_functions}}"')
+            f'source {zsh}; source {zsh}; print -r -- "RESULT:${{(j: :)precmd_functions}}"; '
+            'zstyle -L zle-line-init widgets; zstyle -L zle-line-finish widgets')
         self.assertEqual(rc, 0, out)
-        self.assertEqual(out.count("_lab_terminal_startup"), 1)
+        self.assertNotIn("_lab_terminal_startup", out)
+        self.assertEqual(out.count("_lab_terminal_line_init"), 1)
+        self.assertEqual(out.count("_lab_terminal_line_finish"), 1)
         self.assertIn("other_hook", out)
         bash = shlex.quote(str(ROOT / "libexec/terminal-appearance.bash"))
         rc, out = self.shell("bash", 'unset _lab_terminal_hook_installed; '
@@ -207,35 +213,35 @@ add-zle-hook-widget line-finish early_finish
         self.assertEqual(out.count("\x1b[?1h\x1b="), 2)
         self.assertEqual(out.count("\x1b[?1l\x1b>"), 2)
 
-    def test_first_editable_prompt_after_instant_prompt_redirection(self):
+    def test_typeahead_survives_first_prompt_and_theme_reply(self):
         adapter = shlex.quote(str(ROOT / "shell_customizations.d/10-theme.zsh"))
         for redirected in (False, True):
-            for mode, style in (("dark", "fg=228"), ("light", "fg=90")):
-                with self.subTest(redirected=redirected, mode=mode):
-                    self.log.write_text("")
+            for report, mode, style in ((b"", "light", "fg=90"),
+                                        (b"\x1b[?997;1n", "dark", "fg=228"),
+                                        (b"\x1b[?997;2n", "light", "fg=90")):
+                with self.subTest(redirected=redirected, report=report):
                     redirect = ('exec {saved_in}<&0 {saved_out}>&1 0</dev/null 1>"$HOME/captured"\n'
                                 if redirected else "")
                     restore = ('exec 0<&$saved_in 1>&$saved_out {saved_in}<&- {saved_out}>&-; '
                                if redirected else "")
-                    # Powerlevel10k restores streams after earlier precmd hooks.
-                    # The assertion runs inside the first real line-init event,
-                    # before any command is typed or a second precmd can run.
-                    (self.home / ".zshrc").write_text("zmodload zsh/zle\n" + redirect + f"source {adapter}\n" +
+                    # The first byte synchronizes the fixture. The rest is already
+                    # queued when Powerlevel10k would hand the terminal to ZLE.
+                    (self.home / ".zshrc").write_text(
+                        'bindkey -e\nprint -rn -- "INSTANT>"\nread -sk 1 ack\n' +
+                        redirect + f"source {adapter}\n" +
                         'restore_prompt() { ' + restore +
                         'add-zsh-hook -d precmd restore_prompt; }\n'
                         'add-zsh-hook precmd restore_prompt\n'
-                        'autoload -Uz add-zle-hook-widget\n'
-                        'first_line() { '
-                        'print -r -- "RESULT:${LAB_TERMINAL_THEME-unset}|$ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE"; '
-                        'print -r -- "HOOKS:$precmd_functions"; zstyle -L zle-line-init widgets; exit 0; }\n'
-                        'add-zle-hook-widget line-init first_line\nPS1="fixture> "\n')
+                        '_inspect() { print -r -- "RESULT:$BUFFER|$CURSOR|$LAB_TERMINAL_THEME|'
+                        '$ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE"; exit 0; }\n'
+                        'zle -N _inspect\nbindkey "^X^T" _inspect\nPS1="fixture> "\n')
                     rc, out = terminal([shell_path("zsh"), "-di"],
-                                       dict(self.env, ZDOTDIR=str(self.home), FAKE_MODE=mode))
+                                       dict(self.env, ZDOTDIR=str(self.home), FAKE_MODE="consume",
+                                            LAB_TERMINAL_THEME="dark"),
+                                       {b"INSTANT>": b"!keepX\x02", b"\x1b[?996n": report + b"-this\x18\x14"})
                     self.assertEqual(rc, 0, out)
-                    self.assertIn(f"RESULT:{mode}|{style}", out)
-                    self.assertNotIn("HOOKS:_lab_terminal_startup", out)
-                    self.assertIn("_lab_terminal_line_init", out)
-                    self.assertEqual(self.log.read_text(), "query\n")
+                    self.assertIn(f"RESULT:keep-thisX|9|{mode}|{style}", out)
+                    self.assertFalse(self.log.exists(), "startup must leave terminal input to ZLE")
 
     def test_live_reports_preserve_line_and_update_suggestion(self):
         adapter = shlex.quote(str(ROOT / "shell_customizations.d/10-theme.zsh"))
@@ -290,9 +296,11 @@ add-zle-hook-widget line-finish early_finish
         self.assertIn("LAB_TERMINAL_NOTIFY=MA==", out)
 
     def test_missing_detector_uses_light(self):
-        (self.home / "bin/rod").unlink()
+        # Exclude the fixture and any installed detector on the developer's PATH.
+        self.env["PATH"] = os.pathsep.join(d for d in self.env["PATH"].split(os.pathsep)
+                                           if not (Path(d) / "rod").is_file())
         for shell in ("zsh", "bash"):
-            rc, out = self.shell(shell, '_lab_terminal_startup; printf "RESULT:%s\\n" "$LAB_TERMINAL_THEME"')
+            rc, out = self.shell(shell, 'lab_theme_refresh; printf "RESULT:%s\\n" "$LAB_TERMINAL_THEME"')
             self.assertEqual(rc, 0, out)
             self.assertIn("RESULT:light", out)
 

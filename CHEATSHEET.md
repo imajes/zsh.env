@@ -179,7 +179,7 @@
 ### Portable/CI Mode
 
 - Portable SSH, Docker, and CI shells show inline history suggestions. Press Right-arrow at the end of the line to accept one. Gitstatus and syntax highlighting are disabled in this mode.
-- Powerlevel10k configuration loads once. Theme updates use a deduplicated hook and preserve other `precmd` functions.
+- Powerlevel10k loads once. Zsh handles terminal theme reports in the line editor. Run `lab_theme_refresh` for a manual check.
 - Portable OSC7 reports percent-encoded directory URLs only to supported interactive terminals; `OSC7_DISABLE=1` opts out.
 
 ### Cleanup Hooks

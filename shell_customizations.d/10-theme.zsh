@@ -54,12 +54,6 @@ _lab_terminal_apply() {
 # Retain the old manual command without retaining per-prompt OS polling.
 update_theme() { lab_theme_refresh "$@"; }
 
-_lab_terminal_startup() {
-  [[ -t 0 && -t 1 && $TERM != dumb ]] || return 0
-  lab_theme_refresh
-  add-zsh-hook -d precmd _lab_terminal_startup
-}
-
 # These are complete, standard mode-2031 reports. ZLE consumes them as key
 # sequences; no second process reads terminal input or competes with typed text.
 _lab_terminal_notify_dark() { _lab_terminal_notification dark; }
@@ -76,12 +70,13 @@ _lab_terminal_notification() {
 
 _lab_terminal_line_init() {
   [[ -t 1 && $TERM != dumb ]] || return 0
-  # ZLE widgets have /dev/null on stdin. Initial rod detection needs the TTY.
+  # Only ZLE should read the keystrokes queued behind the instant prompt.
+  # Use the light fallback until the terminal answers the query below.
   if (( ! _lab_terminal_initialized )); then
-    _lab_terminal_startup </dev/tty
+    _lab_terminal_apply light
+    _lab_terminal_initialized=1
   fi
-  # Supporting terminals (including tmux 3.6+) report later theme changes.
-  # Query again on entry: a foreground application may have changed the mode.
+  # Ask on every entry, including after a foreground command changed the mode.
   print -rn -- $'\e[?2031h\e[?996n'
   if [[ -z $TMUX ]]; then
     # WezTerm's Lua adapter supplies the same report on palette changes.
@@ -109,7 +104,6 @@ done
 unset _lab_terminal_keymap
 add-zsh-hook -d precmd update_theme
 add-zsh-hook -d precmd _lab_terminal_startup
-add-zsh-hook precmd _lab_terminal_startup
 add-zsh-hook -d zshexit _lab_terminal_line_finish
 add-zsh-hook zshexit _lab_terminal_line_finish
 add-zle-hook-widget -d line-init _lab_terminal_line_init
