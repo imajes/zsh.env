@@ -27,6 +27,9 @@ WORDCHARS=${WORDCHARS//[\/]}
 # Generic aliases with feature detection
 if (( $+commands[eza] )); then
   alias ls='eza --group-directories-first --icons -g -h'
+  # Zim adds --git to ll and every shortcut built on it. In the home
+  # checkout that scans the dotfiles tree on every listing. Use ll --git on demand.
+  alias ll='ls -l'
 elif (( $+commands[exa] )); then
   alias ls='exa --group-directories-first --icons -g -h'
 elif [[ $OSTYPE == darwin* || $OSTYPE == *bsd* ]]; then

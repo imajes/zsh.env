@@ -34,3 +34,17 @@ class CommandDiscoveryTests(ShellTestCase):
                             'print -r -- $?')
         self.assertEqual(actual.strip(), "127")
         self.assertIn("msgvault binary not found", (self.home / "error").read_text())
+
+    def test_eza_long_listings_make_git_explicit(self):
+        eza = self.binary("eza", "EZA")
+        # Zim loads first. Its shortcuts expand through ll at invocation time.
+        setup = ('alias ll="ls -l --git" l="ll -a" lt="ll -smodified"\n'
+                 'source "$ZDOTDIR/shell_customizations.d/02-core.zsh"\n')
+        for command, flags in (("ll", ["-l"]), ("l", ["-l", "-a"]),
+                               ("lt", ["-l", "-smodified"]), ("la", ["-l", "-a"]),
+                               ("ll --git", ["-l", "--git"])):
+            with self.subTest(command=command):
+                result = self.shell(setup + 'eval "$LISTING"', {
+                    "PATH": str(eza.parent), "LISTING": command + ' "two words"'})
+                self.assertEqual(result.splitlines(), [
+                    "EZA", "--group-directories-first", "--icons", "-g", "-h", *flags, "two words"])

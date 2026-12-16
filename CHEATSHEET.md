@@ -71,7 +71,8 @@
 
 **exa/eza**
 
-- Enhanced `ls` replacement: `exa -h --icons --group-directories-first`.
+- `ls` uses `eza` with icons and directories first when installed.
+- `ll` shows a long listing. `l` and `la` include hidden files. Add `--git` to include Git status, for example `ll --git`.
 
 **1Password CLI**
 
