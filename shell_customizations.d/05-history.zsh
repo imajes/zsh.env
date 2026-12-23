@@ -32,6 +32,12 @@ if [[ -o interactive ]] && (( $+commands[atuin] && ! $+functions[_atuin_preexec]
   eval "$(command atuin init zsh --disable-up-arrow)"
 fi
 
+# Atuin prepends its search strategy during init. Keep its recording hooks and
+# Ctrl-R, but look up inline suggestions in this shell's shared zsh history.
+# The plugin checks whether the async flag exists, even when its value is 0.
+ZSH_AUTOSUGGEST_STRATEGY=(history)
+unset ZSH_AUTOSUGGEST_USE_ASYNC
+
 # history-substring-search keybindings (guarded)
 if zmodload -F zsh/terminfo +p:terminfo 2>/dev/null; then
   if (( $+functions[history-substring-search-up] && $+functions[history-substring-search-down] )); then

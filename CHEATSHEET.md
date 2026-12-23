@@ -163,7 +163,9 @@
 
 - Ctrl-R uses Atuin when installed; otherwise Zim multi-word search remains available. Up/Down and Ctrl-P/Ctrl-N use substring search. Re-sourcing history configuration does not reinitialize Atuin.
 
-- Atuin provides searchable history; synchronization and privacy depend on its own configuration.
+- Inline suggestions read shared zsh history directly. Press Right at the end of the line to accept a suggestion. Commands found only in Atuin are available through Ctrl-R.
+
+- Zsh and Atuin each record commands under their own history and privacy settings. Atuin sync follows its own configuration.
 
 ### Dev Environment Variables
 
