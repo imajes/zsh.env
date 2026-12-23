@@ -8,9 +8,23 @@ local -A metadata
 [[ $name == _* && $name != */* && -x $executable ]] || return 1
 zmodload -F zsh/stat b:zstat || return
 zstat -H metadata -- "${executable:A}" || return
-fingerprint=$(print -rn -- "${executable:A}" "$metadata[mtime]" "$metadata[size]" "${(qqq)@}" | /usr/bin/cksum) || return
-fingerprint="# zsh-completion-cache: $fingerprint"
-[[ -r $target && $(command tail -n 1 -- "$target") == "$fingerprint" ]] && return 0
+# Use a single-line quoted identity. No checksum process or tail on cache hits.
+# A byte offset must stay correct even when the generator's path contains UTF-8.
+local -a identity=("${executable:A}" "$metadata[inode]" "$metadata[mtime]" "$metadata[size]" "$@")
+fingerprint="# zsh-completion-cache: ${(j: :)${(@qqqq)identity}}"
+if [[ -f $target && -r $target ]] && zmodload zsh/system; then
+  local saved
+  local -i bytes
+  () {
+    setopt localoptions
+    unsetopt multibyte
+    bytes=$(( ${#fingerprint} + 1 ))
+  }
+  if { sysseek -w end -- -$bytes && IFS= read -r saved } < "$target" &&
+     [[ $saved == "$fingerprint" ]]; then
+    return 0
+  fi
+fi
 
 temporary=$(command mktemp "$ZSH_COMPLETION_CACHE/.${name}.XXXXXXXX") || return
 {

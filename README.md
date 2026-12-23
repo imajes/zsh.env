@@ -7,16 +7,10 @@ this repository alone does not install or change language toolchains.
 
 ## Startup order and ownership
 
-1. `.zshenv` establishes paths; `.zprofile` performs login integration and base
-   PATH ordering after macOS `path_helper`.
-2. `.zshrc` selects portable policy, loads Powerlevel10k configuration once,
-   prepares executable discovery and function/completion paths, then initializes Zim.
-3. The remaining `shell_customizations.d/*.zsh` files load in lexical order.
-   Fresh mise activation follows static path additions and owns project runtime
-   transitions. There is no cached activation script or automatic PATH pin hook.
-4. The existing private `$HOME/.env_local` loads last. `20-auth.zsh` still loads
-   `$HOME/.op/plugins.sh` when present. These credential boundaries are unchanged;
-   further design work is deferred pending the owner’s requirements.
+1. `.zshenv` establishes paths. After macOS login integration, noninteractive login shells set up the base PATH in `.zprofile`. Interactive shells do that once in `.zshrc`.
+2. `.zshrc` selects portable policy, prepares executable discovery and function/completion paths, then initializes Zim.
+3. The remaining `shell_customizations.d/*.zsh` files load in lexical order. Fresh mise activation follows static path additions and owns project runtime transitions.
+4. `prompt/context.zsh` configures the prompt before the private `$HOME/.env_local` override. The existing `20-auth.zsh` integration still loads `$HOME/.op/plugins.sh` when present.
 
 `01-path.zsh` removes empty, relative, dot and bare-HOME PATH entries, deduplicates
 and places personal bins and Homebrew before system binaries. Mise and active
@@ -46,6 +40,14 @@ retained for owner review; generated completion takes priority. Duplicate stale
 codex-helm completion files and the unused source-compilation helper are removed.
 The pinned `.zim/zimfw.zsh` bootstrap remains intentionally versioned.
 
+## Interactive prompt
+
+Install Starship on PATH for the full prompt. On macOS use `brew install starship`. Each new interactive Zsh 5.9+ session uses the Git modules in [prompt/starship.toml](prompt/starship.toml). Zsh displays the full path, Git snapshot and time below a temporary spacer. Commands stay aligned, and a directory change prints its destination once in the transcript.
+
+While typing, the context blends toward the dayfox or duskfox background down to 15%. A temporary zsh timer signals the editor every 50 ms during a typing burst. The context brightens after 850 ms of inactivity. The timer closes after the transition, on Enter or on cancellation. Animation never runs Git. The Git snapshot updates at the next prompt.
+
+Portable mode, missing Starship, older Zsh or an incompatible autosuggestion plugin selects a native prompt. Set `ZSH_PORTABLE_MODE=1` when starting a shell to use the lightweight fallback. Start a new terminal after changing prompt or plugin configuration.
+
 ## Interactive behavior
 
 See [CHEATSHEET.md](CHEATSHEET.md) for navigation, history and editor commands.
@@ -57,11 +59,11 @@ pause; EOF cancels the pause. Keychain agent startup requires
 Rex uses the shell title when **Settings → Terminal → Titles → Prefer generated titles** is off. Zim shows the folder, adding its parent for common names such as `src` and `docs`. SSH shells running this configuration add a short hostname, as in `hackworth:roost/src`. Root gets a leading `#` and other accounts retain their username. The title uses zsh’s 20-column prompt truncation. Each SSH host supplies its own title.
 
 SSH, Docker and `CI=true`/`CI=1` select portable policy before modules initialize.
-Portable mode keeps inline history suggestions enabled and disables gitstatus and syntax highlighting.
+Portable mode keeps inline history suggestions enabled and skips Git, animation and syntax highlighting.
 OSC7 uses encoded URLs, supported interactive terminals only, and
 `OSC7_DISABLE=1` as an opt-out.
 
-[Terminal appearance](docs/terminal-appearance.md) follows the attached terminal. Zsh checks the terminal’s appearance in its line editor and replays input typed at the instant prompt. It prefers a native appearance report and falls back to a background-color query. Run `lab_theme_refresh` for a manual check. Bash still uses rod at startup. WezTerm uses the companion palette-event adapter and tmux 3.6+ uses the supplied client hooks. The shell exports `LIGHT_MODE`, updates grep and autosuggestion colors, and selects delta's matching feature. Bat and Neovim use their own detection.
+[Terminal appearance](docs/terminal-appearance.md) follows the attached terminal. Zsh checks the terminal’s appearance in its line editor and replays input typed during startup. It prefers a native appearance report and falls back to a background-color query. Run `lab_theme_refresh` for a manual check. Bash still uses rod at startup. WezTerm uses the companion palette-event adapter and tmux 3.6+ uses the supplied client hooks. The shell exports `LIGHT_MODE`, updates grep and autosuggestion colors, and selects delta's matching feature. Bat and Neovim use their own detection.
 
 `register_project_cleanup PID` accepts only a job owned by this shell and sends
 TERM to that registered PID at exit. It never kills by process name or removes

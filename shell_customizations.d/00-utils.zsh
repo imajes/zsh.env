@@ -13,8 +13,9 @@
     autoload -Uz -- "${file:t}"
   done
 
-  typeset -g ZSH_COMPLETION_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/completions"
-  command mkdir -p -m 700 -- "$ZSH_COMPLETION_CACHE" || return
+  local cache_root="${XDG_CACHE_HOME:-$HOME/.cache}/zsh"
+  typeset -g ZSH_COMPLETION_CACHE="$cache_root/completions"
+  [[ -d $ZSH_COMPLETION_CACHE ]] || command mkdir -p -m 700 -- "$ZSH_COMPLETION_CACHE" || return
   fpath=("$ZSH_COMPLETION_CACHE" "${fpath[@]}")
   zstyle ':zim:completion' dumpfile "${ZSH_COMPLETION_CACHE:h}/zcompdump-$ZSH_VERSION"
   zstyle ':completion:*' cache-path "${ZSH_COMPLETION_CACHE:h}/completion-data"

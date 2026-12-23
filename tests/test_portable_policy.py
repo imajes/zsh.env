@@ -22,9 +22,9 @@ class PortablePolicyTests(ShellTestCase):
     def test_policy_survives_prompt_configuration(self):
         (self.home / ".zsh_portable-env").write_text(': ${ZSH_PORTABLE_MODE:=1}\n')
         actual = self.shell('source "$ZDOTDIR/shell_customizations.d/03-terminal.zsh"; '
-                            'source "$ZDOTDIR/.p10k.zsh"; '
-                            'print -r -- "$POWERLEVEL9K_DISABLE_GITSTATUS"')
-        self.assertEqual(actual.strip(), "true")
+                            'source "$ZDOTDIR/prompt/context.zsh"; '
+                            'print -r -- "$ZSH_PORTABLE_MODE ${+functions[_zctx_start]}"')
+        self.assertEqual(actual.strip(), "1 0")
 
     def test_invalid_mode_does_not_evaluate_arithmetic(self):
         self.mode({"ZSH_PORTABLE_MODE": 'x[$(touch BAD)]', "SSH_CONNECTION": "fixture"})

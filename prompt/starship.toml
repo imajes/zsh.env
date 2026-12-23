@@ -1,0 +1,30 @@
+# Plain text for the editor. ZLE applies colours separately from the input.
+add_newline = false
+format = '$git_branch$git_commit$git_state$git_status'
+command_timeout = 200
+
+[git_branch]
+format = '$symbol$branch '
+symbol = ' '
+only_attached = true
+
+[git_commit]
+format = '󰜘 $hash '
+only_detached = true
+commit_hash_length = 8
+
+[git_state]
+format = '$state '
+
+[git_status]
+format = '($all_status$ahead_behind )'
+stashed = ''
+modified = '±'
+staged = '+'
+deleted = '−'
+renamed = '»'
+untracked = '?'
+conflicted = '!'
+ahead = '↑${count}'
+behind = '↓${count}'
+diverged = '↑${ahead_count}↓${behind_count}'

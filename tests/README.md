@@ -21,7 +21,7 @@ access when run in a sandbox. See [terminal appearance](../docs/terminal-appeara
 
 ## Portable policy
 
-`~/.zsh_portable-env`, when readable, is sourced before Powerlevel10k and Zim.
+`~/.zsh_portable-env`, when readable, is sourced before Zim and the prompt.
 It is a trusted shell configuration file, like `.zshrc`. Account defaults should
 preserve explicit overrides, for example `: ${ZSH_PORTABLE_MODE:=1}`.
 
@@ -31,7 +31,7 @@ automatic detection. A portable account may supply its own default. To recompute
 automatic detection while reloading configuration, set the value to `auto` first.
 
 The policy tests cover account defaults, both explicit overrides, automatic SSH
-and CI selection, safe handling of invalid values, and Powerlevel10k reloads.
+and CI selection, safe handling of invalid values, and the native prompt fallback.
 
 ## Executable discovery
 

@@ -17,14 +17,12 @@
 
 ## 2. Prompt
 
-**powerlevel10k** (`romkatv/powerlevel10k`)
+**Starship and Zsh**
 
-- Fast, customizable prompt with git status and command duration.
-- Tweak via `$ZDOTDIR/.p10k.zsh`.
-
-**prompt-pwd**
-
-- Shortened current directory display.
+- The command line starts with a chevron. The full path, Git snapshot and time sit beneath a temporary blank row.
+- The context fades while you type and returns after a pause. Enter clears it from the transcript.
+- A directory change prints the destination once. Git symbols include ± for modified, + for staged, ? for untracked and ! for conflicts.
+- Edit `prompt/starship.toml` for Git modules and `prompt/context.zsh` for layout and animation.
 
 ## 3. Completion
 
@@ -165,7 +163,9 @@
 
 - Ctrl-R uses Atuin when installed; otherwise Zim multi-word search remains available. Up/Down and Ctrl-P/Ctrl-N use substring search. Re-sourcing history configuration does not reinitialize Atuin.
 
-- Atuin provides searchable history; synchronization and privacy depend on its own configuration.
+- Inline suggestions read shared zsh history directly. Press Right at the end of the line to accept a suggestion. Commands found only in Atuin are available through Ctrl-R.
+
+- Zsh and Atuin each record commands under their own history and privacy settings. Atuin sync follows its own configuration.
 
 ### Dev Environment Variables
 
@@ -179,8 +179,8 @@
 
 ### Portable/CI Mode
 
-- Portable SSH, Docker, and CI shells show inline history suggestions. Press Right-arrow at the end of the line to accept one. Gitstatus and syntax highlighting are disabled in this mode.
-- Powerlevel10k loads once. Zsh handles terminal theme reports in the line editor. Run `lab_theme_refresh` for a manual check.
+- Portable SSH, Docker, and CI shells show inline history suggestions. Press Right-arrow at the end of the line to accept one. The native prompt skips Git, animation and syntax highlighting.
+- Zsh handles terminal theme reports in the line editor. Run `lab_theme_refresh` for a manual check.
 - Portable OSC7 reports percent-encoded directory URLs only to supported interactive terminals; `OSC7_DISABLE=1` opts out.
 
 ### Cleanup Hooks

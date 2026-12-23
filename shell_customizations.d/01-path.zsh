@@ -2,7 +2,7 @@
 # the base order here in both login and non-login shells, before mise activates.
 () {
   emulate -L zsh
-  local entry go_root
+  local entry go_root real_home=${HOME:A}
   local -a base candidates
   typeset -gU path
   # Discover user tools before plugins as well as before mise. All platforms
@@ -18,11 +18,11 @@
   [[ $OSTYPE == darwin* ]] && candidates+=(/opt/homebrew/bin /opt/homebrew/sbin)
   for entry in "${candidates[@]}"; do
     # PATH cannot encode a colon inside an entry. Check aliases of HOME too.
-    [[ $entry == /* && $entry != *:* && -d $entry && ${entry:A} != ${HOME:A} ]] && base+=("$entry")
+    [[ $entry == /* && $entry != *:* && -d $entry && ${entry:A} != "$real_home" ]] && base+=("$entry")
   done
   for entry in "${path[@]}"; do
     # Empty/relative entries search the current directory; bare HOME is unsafe.
-    [[ $entry == /* && ${entry:A} != ${HOME:A} ]] && base+=("$entry")
+    [[ $entry == /* && ${entry:A} != "$real_home" ]] && base+=("$entry")
   done
   path=("${base[@]}")
 }
