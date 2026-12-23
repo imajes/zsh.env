@@ -7,4 +7,7 @@ fi
 
 # Login command runners do not read .zshrc. Apply the same base ordering after
 # macOS path_helper and app integration; interactive mise activation stays in .zshrc.
-source "${ZDOTDIR:-$HOME/.config/zsh}/shell_customizations.d/01-path.zsh"
+# Interactive shells run this in .zshrc, including non-login shells.
+if [[ ! -o interactive ]]; then
+  source "${ZDOTDIR:-$HOME/.config/zsh}/shell_customizations.d/01-path.zsh"
+fi

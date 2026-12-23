@@ -70,7 +70,7 @@ _lab_terminal_notification() {
 
 # Read only during the first line-init, while ZLE has the terminal in raw mode.
 # Match one complete reply, even across reads. The caller requeues every other
-# byte, including keys typed at Powerlevel10k's instant prompt and during I/O.
+# byte, including keys typed before editor initialization and during I/O.
 _lab_terminal_read_reply() {
   local pattern=$1 chunk
   local -F deadline remaining

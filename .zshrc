@@ -8,12 +8,7 @@
 #  .zshrc  (skeletal — Zim pre-init, then load customizations from directory)
 # ---------------------------------------------------------------------------
 
-# Powerlevel10k instant prompt (must be top-of-file)
-if [[ -r "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh" ]]; then
-  source "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh"
-fi
 source "$ZDOTDIR/shell_customizations.d/03-terminal.zsh"
-[[ -f ${ZDOTDIR:-$HOME}/.p10k.zsh ]] && source ${ZDOTDIR:-$HOME}/.p10k.zsh
 
 # Executable discovery and fpath must precede Zim's conditional modules/compinit.
 source "$ZDOTDIR/shell_customizations.d/01-path.zsh"
@@ -99,7 +94,7 @@ export ZSH_AUTOSUGGEST_MANUAL_REBIND=1
 if (( ZSH_PORTABLE_MODE )); then
   ZSH_HIGHLIGHT_HIGHLIGHTERS=()
 else
-  ZSH_HIGHLIGHT_HIGHLIGHTERS=(main brackets cursor root)
+  ZSH_HIGHLIGHT_HIGHLIGHTERS=(main brackets cursor)
 fi
 
 # Customize the main highlighter styles.
@@ -127,6 +122,9 @@ if [[ -d $ZDOTDIR/shell_customizations.d ]]; then
     source "$f"
   done
 fi
+# Keep the full command width and show transient context below the editor.
+source "$ZDOTDIR/prompt/context.zsh"
+
 # Host-specific overrides (not under VC)
 [[ -f $HOME/.env_local ]] && source $HOME/.env_local
 

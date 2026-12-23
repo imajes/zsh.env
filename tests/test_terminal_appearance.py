@@ -231,7 +231,7 @@ add-zle-hook-widget line-finish early_finish
                     restore = ('exec 0<&$saved_in 1>&$saved_out {saved_in}<&- {saved_out}>&-; '
                                if redirected else "")
                     # The first byte synchronizes the fixture. The rest is already
-                    # queued when Powerlevel10k would hand the terminal to ZLE.
+                    # queued before the handoff to ZLE.
                     (self.home / ".zshrc").write_text(
                         'bindkey -e\nprint -rn -- "INSTANT>"\nread -sk 1 ack\n' +
                         redirect + f"source {adapter}\n" +

@@ -22,7 +22,6 @@ zmodule romkatv/zsh-defer       # allows us to defer requests till later
 # 2) Prompt
 ################################################################################
 
-zmodule romkatv/powerlevel10k --use degit   # p10k includes duration + gitstatus
 zmodule prompt-pwd                          # cwd formatter for prompts
 
 ################################################################################

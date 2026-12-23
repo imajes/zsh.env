@@ -1,8 +1,14 @@
-# $ZDOTDIR/shell_customizations.d/15-brew-cnf.zsh - Homebrew "command not found" integration
-
+# Resolve a standard Homebrew checkout without starting brew in every shell.
+# Follow bin/brew symlinks (including Intel macOS). Keep wrappers working.
 if (( $+commands[brew] )); then
-  HB_CNF_HANDLER="$(brew --repository)/Library/Taps/homebrew/homebrew-command-not-found/handler.sh"
-  [[ -r $HB_CNF_HANDLER ]] && source "$HB_CNF_HANDLER"
+  unset HB_CNF_HANDLER
+  () {
+    local repo=${commands[brew]:A:h:h}
+    if [[ ! -f $repo/Library/Homebrew/brew.sh ]]; then
+      repo=$(command brew --repository) || return
+    fi
+    [[ $repo == /* ]] || return
+    HB_CNF_HANDLER="$repo/Library/Taps/homebrew/homebrew-command-not-found/handler.sh"
+  }
+  [[ -n ${HB_CNF_HANDLER-} && -r $HB_CNF_HANDLER ]] && source "$HB_CNF_HANDLER"
 fi
-
-#  vim: set ft=zsh ts=2 sw=2 tw=0 et :

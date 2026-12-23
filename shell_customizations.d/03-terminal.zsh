@@ -1,4 +1,4 @@
-# Select portable policy before Powerlevel10k and Zim load their modules.
+# Select portable policy before loading Zim and the prompt.
 # The portable repository supplies account defaults here. Explicit 0/1 values
 # take precedence; unset/auto uses session detection on other installations.
 [[ -r $HOME/.zsh_portable-env ]] && source "$HOME/.zsh_portable-env"

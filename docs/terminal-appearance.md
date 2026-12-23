@@ -5,7 +5,7 @@ terminals, and follow changes in an already-open terminal. The suggestion colors
 remain index 90 in light mode and index 228 in dark mode. Index 90 is spelled
 without a leading zero so Zsh's normalized highlight entries can be removed.
 
-Powerlevel10k can display the instant prompt before Zsh’s line editor (ZLE) starts. A separate terminal reader at startup can consume whatever you typed during that interval. ZLE now handles the initial query itself, removes the complete terminal reply and returns all other bytes to its input queue in order.
+A separate terminal reader at startup can consume input typed before Zsh’s line editor (ZLE) starts. ZLE now handles the initial query itself, removes the complete terminal reply and returns all other bytes to its input queue in order.
 
 On the first editable line, Zsh waits up to 30 ms for a native mode 2031 report or the WezTerm adapter. Rex answers this query directly. If there is no immediate report, Zsh queries the background color with OSC 11 and waits up to 150 ms locally or one second over SSH. The fallback uses the brightness of the reported RGB background. A silent terminal gets light colors.
 
